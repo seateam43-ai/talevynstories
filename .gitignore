@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.astro/
+.wrangler/
+.env
+.env.*
+!.env.example
+
+# Not published: redirects human visitors away based on User-Agent (cloaking)
+src/middleware.ts
