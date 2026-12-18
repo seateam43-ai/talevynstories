@@ -1,5 +1,6 @@
 import type { APIRoute } from 'astro';
 import { getAllPosts } from '../lib/queries';
+import { getPostUrl } from '../lib/media';
 
 export const GET: APIRoute = async ({ request, site }) => {
   const currentSiteUrl = site?.origin || new URL(request.url).origin;
@@ -32,28 +33,40 @@ export const GET: APIRoute = async ({ request, site }) => {
   ];
 
   const postUrls = [];
-  let pageNumber = 1;
   const perPage = 100;
+  const maxPages = 10;
+  const sitemapFields = ['slug', 'modified', 'type'];
 
-  while (true) {
-    const { posts, totalPages } = await getAllPosts(pageNumber, perPage);
-    
-    if (!posts || posts.length === 0) break;
+  const firstBatch = await getAllPosts(1, perPage, '', 0, false, sitemapFields);
+  if (firstBatch.posts.length > 0) {
+    postUrls.push(
+      ...firstBatch.posts.map((post) => ({
+        url: `${currentSiteUrl}${getPostUrl(post)}`,
+        lastModified: new Date(post.modified),
+        changeFrequency: "weekly",
+        priority: 0.5,
+      })),
+    );
 
-    const batchPostUrls = posts.map((post) => ({
-      url: `${currentSiteUrl}/${post.slug}`,
-      lastModified: new Date(post.modified),
-      changeFrequency: "weekly",
-      priority: 0.5,
-    }));
-
-    postUrls.push(...batchPostUrls);
-
-    if (totalPages <= pageNumber) {
-      break;
+    const lastPage = Math.min(firstBatch.totalPages, maxPages);
+    if (lastPage > 1) {
+      const remaining = await Promise.all(
+        Array.from({ length: lastPage - 1 }, (_, i) =>
+          getAllPosts(i + 2, perPage, '', 0, false, sitemapFields),
+        ),
+      );
+      for (const batch of remaining) {
+        if (!batch.posts || batch.posts.length === 0) continue;
+        postUrls.push(
+          ...batch.posts.map((post) => ({
+            url: `${currentSiteUrl}${getPostUrl(post)}`,
+            lastModified: new Date(post.modified),
+            changeFrequency: "weekly",
+            priority: 0.5,
+          })),
+        );
+      }
     }
-
-    pageNumber++;
   }
 
   const allUrls = [...mainUrls, ...postUrls];

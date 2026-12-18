@@ -1,6 +1,6 @@
 ---
 import type { Category, Post } from "../lib/types";
-import { formatPostDate, getPostImage } from "../lib/media";
+import { formatPostDate, getPostImage, getPostUrl } from "../lib/media";
 import SearchBar from "./SearchBar.astro";
 import { WORDPRESS_URL } from "astro:env/server";
 
@@ -55,7 +55,7 @@ const socials = [
             const image = getPostImage(post, currentSiteUrl, WORDPRESS_URL);
             return (
               <a
-                href={`/${post.slug}`}
+                href={getPostUrl(post)}
                 class="flex gap-3 py-4 first:pt-0 last:pb-0 group"
               >
                 {image && (

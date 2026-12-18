@@ -15,9 +15,12 @@ export type Post = {
   excerpt: {
     rendered: string;
   }
-  author: number;
-  categories: number[];
-  featured_media: number;
+  author?: number;
+  categories?: number[];
+  the_loai?: number[];
+  tac_gia?: number[];
+  link?: string;
+  featured_media?: number;
   _embedded?: {
     "wp:featuredmedia"?: Array<{
       source_url: string;

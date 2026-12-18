@@ -4,9 +4,16 @@ const namedEntities: Record<string, string> = {
   amp: "&",
   apos: "'",
   gt: ">",
+  hellip: "...",
+  ldquo: '"',
+  lsquo: "'",
   lt: "<",
+  mdash: "-",
   nbsp: " ",
+  ndash: "-",
   quot: '"',
+  rdquo: '"',
+  rsquo: "'",
 };
 
 export function decodeHtmlEntities(value = "") {
@@ -50,6 +57,26 @@ export function formatPostDate(value: string) {
   });
 }
 
+export function replaceWpMediaUrl(
+  value: string,
+  currentSiteUrl: string,
+  wordpressUrl?: string,
+) {
+  if (!value || !wordpressUrl) return value;
+  const cleanWpUrl = wordpressUrl.replace(/\/+$/, "");
+  return value.replace(
+    new RegExp(`${cleanWpUrl.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}/wp-content/`, "g"),
+    `${currentSiteUrl}/images/`,
+  );
+}
+
+export function getPostUrl(post: Post | ExtendedPost) {
+  if (post.type === "truyen") {
+    return `/truyen/${post.slug}`;
+  }
+  return `/${post.slug}`;
+}
+
 export function getPostImage(
   post: Post | ExtendedPost,
   currentSiteUrl: string,
@@ -62,10 +89,5 @@ export function getPostImage(
     post._embedded?.["wp:featuredmedia"]?.[0]?.source_url ||
     "";
 
-  if (!raw || !wordpressUrl) return raw;
-
-  return raw.replace(
-    new RegExp(`${wordpressUrl.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}/wp-content/`, "g"),
-    `${currentSiteUrl}/images/`,
-  );
+  return replaceWpMediaUrl(raw, currentSiteUrl, wordpressUrl);
 }

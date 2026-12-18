@@ -3,7 +3,7 @@
 import type { Post } from '../lib/types';
 import type { Category } from '../lib/types';
 import Sidebar from './Sidebar.astro';
-import { formatPostDate, getPostImage, stripHtml } from '../lib/media';
+import { formatPostDate, getPostImage, getPostUrl, stripHtml } from '../lib/media';
 import { WORDPRESS_URL } from 'astro:env/server';
 
 interface Props {
@@ -55,7 +55,7 @@ const getPageUrl = (page: number) => {
             const image = getPostImage(post, currentSiteUrl, WORDPRESS_URL);
             return (
               <article class="py-6 first:pt-0">
-                <a href={`/${post.slug}`} class="group grid gap-5 md:grid-cols-[240px_minmax(0,1fr)]">
+                <a href={getPostUrl(post)} class="group grid gap-5 md:grid-cols-[240px_minmax(0,1fr)]">
                   {image && (
                     <div class="relative h-48 overflow-hidden rounded-sm md:h-36">
                       <img src={image} alt="" loading="lazy" class="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />
@@ -68,7 +68,7 @@ const getPageUrl = (page: number) => {
                       <span class="font-bold">John Doe</span>
                       <span class="ml-4 text-slate-400">{formatPostDate(post.date)}</span>
                     </p>
-                    <p class="mt-4 line-clamp-2 text-base leading-7 text-slate-700">{stripHtml(post.excerpt.rendered)}</p>
+                    <p class="mt-4 line-clamp-2 text-base leading-7 text-slate-700">{stripHtml(post.excerpt?.rendered || '')}</p>
                   </div>
                 </a>
               </article>

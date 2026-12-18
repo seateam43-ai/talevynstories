@@ -1,0 +1,192 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import Sidebar from "./Sidebar.astro";
+import type { ExtendedPost } from "../lib/types";
+import {
+  getAuthorById,
+  getCategoriesByIds,
+  getAllPosts,
+  getCategories,
+} from "../lib/queries";
+import {
+  formatPostDate,
+  getPostImage,
+  replaceWpMediaUrl,
+  stripHtml,
+} from "../lib/media";
+import { WORDPRESS_URL } from "astro:env/server";
+
+interface Props {
+  post: ExtendedPost;
+  canonicalPrefix?: string;
+  fallbackImage?: string;
+}
+
+const { post, canonicalPrefix = "", fallbackImage = "" } = Astro.props;
+
+const isTruyen = post.type === "truyen" || post.type === "chuong";
+const categoryIds = post.categories?.length
+  ? post.categories
+  : post.the_loai ?? [];
+
+const [author, categories, recentResult, allCategories] = await Promise.all([
+  getAuthorById(post.author),
+  getCategoriesByIds(categoryIds, isTruyen || !post.categories?.length),
+  getAllPosts(1, 5),
+  getCategories(),
+]);
+
+const recentPosts = recentResult.posts;
+const date = formatPostDate(post.date);
+
+const currentSiteUrl = Astro.url.origin;
+const cleanWpUrl = (WORDPRESS_URL || "").replace(/\/+$/, "");
+
+const replaceImage = (url: string) =>
+  replaceWpMediaUrl(url, currentSiteUrl, cleanWpUrl);
+
+const yoast = post.yoast_head_json;
+const featuredImage =
+  getPostImage(post, currentSiteUrl, cleanWpUrl) || fallbackImage;
+
+const ogImages = yoast?.og_image?.length
+  ? yoast.og_image.map((img) => ({
+      url: replaceImage(img.url),
+      width: img.width,
+      height: img.height,
+    }))
+  : featuredImage
+    ? [{ url: featuredImage }]
+    : [{ url: `${currentSiteUrl}/open-graph.jpg` }];
+
+const title = yoast?.title || post.title?.rendered || "";
+const description =
+  yoast?.og_description ||
+  stripHtml(post.excerpt?.rendered || post.content?.rendered || "");
+const canonical =
+  yoast?.canonical && cleanWpUrl
+    ? yoast.canonical.replace(
+        new RegExp(cleanWpUrl.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "g"),
+        currentSiteUrl + canonicalPrefix,
+      )
+    : Astro.url.href;
+const robots = yoast?.robots
+  ? {
+      index: yoast.robots.index === "index",
+      follow: yoast.robots.follow === "follow",
+    }
+  : { index: true, follow: true };
+const image = ogImages[0]?.url;
+const renderedContent = replaceImage(post.content?.rendered || "");
+const showFeaturedImage =
+  Boolean(featuredImage) && !renderedContent.includes(featuredImage);
+const authorName = author?.name || yoast?.author || "Admin";
+---
+
+<BaseLayout
+  title={title}
+  description={description}
+  canonical={canonical}
+  robots={robots}
+  image={image}
+  type="article"
+>
+  <div
+    class="mx-auto grid max-w-[1140px] gap-6 px-4 py-5 lg:grid-cols-[minmax(0,1fr)_320px]"
+  >
+    <main class="bg-white p-5 md:p-6">
+      <div class="mb-5 flex flex-wrap gap-2">
+        {
+          categories.map((category) => (
+            <a
+              class="bg-sky-500 px-2 py-1 text-xs font-bold text-white hover:bg-sky-600"
+              href={`/posts?categories=${category.id}`}
+            >
+              {category.name}
+            </a>
+          ))
+        }
+      </div>
+
+      <h1
+        class="mb-3 text-3xl font-bold leading-tight md:text-4xl"
+        set:html={post.title?.rendered || ""}
+      />
+
+      <div class="mb-8 text-sm text-slate-700">
+        Posted by <b>{authorName}</b> - <span>{date}</span>
+      </div>
+
+      {
+        showFeaturedImage && (
+          <img
+            src={featuredImage}
+            alt=""
+            loading="eager"
+            class="mb-8 h-auto w-full rounded-sm object-cover"
+          />
+        )
+      }
+
+      <div class="article" set:html={renderedContent} />
+
+      <div class="mt-10 flex flex-wrap gap-2">
+        {
+          categories.map((category) => (
+            <a
+              class="rounded-sm bg-slate-100 px-3 py-1 text-xs text-slate-600 hover:bg-sky-500 hover:text-white"
+              href={`/posts?categories=${category.id}`}
+            >
+              {category.slug}
+            </a>
+          ))
+        }
+      </div>
+
+      <section class="mt-8 border border-slate-100 p-5">
+        <h2 class="flex items-center gap-3 text-lg font-bold">
+          <span
+            class="grid h-8 w-8 place-items-center rounded-full bg-sky-500 text-white"
+            >✓</span
+          >
+          {authorName}
+        </h2>
+        <p class="mt-3 text-slate-600">
+          {stripHtml(post.excerpt?.rendered || "")}
+        </p>
+      </section>
+
+      <section class="mt-8">
+        <h2 class="mb-5 text-xl font-bold">Leave a Reply</h2>
+        <form class="space-y-4">
+          <label class="block text-sm font-medium">
+            Comment <span class="text-red-500">*</span>
+            <textarea
+              class="mt-2 h-36 w-full border border-slate-200 p-3 outline-none focus:border-sky-500"
+            ></textarea>
+          </label>
+          <label class="block text-sm font-medium">
+            Name <span class="text-red-500">*</span>
+            <input
+              class="mt-2 h-11 w-full border border-slate-200 px-3 outline-none focus:border-sky-500"
+            />
+          </label>
+          <label class="block text-sm font-medium">
+            Email <span class="text-red-500">*</span>
+            <input
+              type="email"
+              class="mt-2 h-11 w-full border border-slate-200 px-3 outline-none focus:border-sky-500"
+            />
+          </label>
+          <button
+            type="button"
+            class="bg-sky-500 px-7 py-3 font-bold text-white hover:bg-sky-600"
+            >Post Comment</button
+          >
+        </form>
+      </section>
+    </main>
+
+    <Sidebar posts={recentPosts} categories={allCategories} />
+  </div>
+</BaseLayout>

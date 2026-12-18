@@ -1,0 +1,38 @@
+---
+import PostDetail from "../../components/PostDetail.astro";
+import { getChapterByPath, getPostBySlug } from "../../lib/queries";
+import { getPostImage } from "../../lib/media";
+import { WORDPRESS_URL } from "astro:env/server";
+
+const rawPath = Astro.params.path || "";
+const segments = rawPath.split("/").filter(Boolean);
+
+if (segments.length === 0 || segments.length > 2) {
+  Astro.response.status = 404;
+  return Astro.redirect("/404");
+}
+
+let post = null;
+let fallbackImage = "";
+
+if (segments.length === 1) {
+  post = await getPostBySlug(segments[0], "truyen");
+} else {
+  const [storySlug, chapterSlug] = segments;
+  const [chapter, parentStory] = await Promise.all([
+    getChapterByPath(storySlug, chapterSlug),
+    getPostBySlug(storySlug, "truyen"),
+  ]);
+  post = chapter;
+  if (parentStory) {
+    fallbackImage = getPostImage(parentStory, Astro.url.origin, WORDPRESS_URL);
+  }
+}
+
+if (!post) {
+  Astro.response.status = 404;
+  return Astro.redirect("/404");
+}
+---
+
+<PostDetail post={post} fallbackImage={fallbackImage} />
