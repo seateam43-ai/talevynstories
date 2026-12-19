@@ -1,0 +1,21 @@
+---
+import PostDetail from "../../components/PostDetail.astro";
+import { getPaginatedPostSlice } from "../../lib/media";
+import { getPostBySlug } from "../../lib/queries";
+
+const { slug, page } = Astro.params;
+if (!slug || !page || !/^\d+$/.test(page)) {
+  Astro.response.status = 404;
+  return Astro.redirect("/404");
+}
+
+const post = await getPostBySlug(slug);
+const pagePost = post ? getPaginatedPostSlice(post, page) : null;
+
+if (!pagePost) {
+  Astro.response.status = 404;
+  return Astro.redirect("/404");
+}
+---
+
+<PostDetail post={pagePost} />

@@ -77,6 +77,32 @@ export function getPostUrl(post: Post | ExtendedPost) {
   return `/${post.slug}`;
 }
 
+export function getPaginatedPostSlice<T extends Post>(
+  post: T,
+  pageParam?: string,
+): T | null {
+  if (!pageParam || !/^\d+$/.test(pageParam)) return null;
+  const pageNum = Number.parseInt(pageParam, 10);
+  if (pageNum < 1) return null;
+
+  const parts = (post.content?.rendered || "").split(/<!--nextpage-->/i);
+  if (pageNum > 1 && parts.length > 1 && pageNum > parts.length) {
+    return null;
+  }
+
+  if (parts.length > 1 && pageNum <= parts.length) {
+    return {
+      ...post,
+      content: {
+        ...post.content,
+        rendered: parts[pageNum - 1],
+      },
+    };
+  }
+
+  return post;
+}
+
 export function getPostImage(
   post: Post | ExtendedPost,
   currentSiteUrl: string,
